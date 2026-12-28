@@ -1,7 +1,5 @@
 # Snowflake DCM Plan Action
 #
-# Preview — Available to all accounts.
-#
 # Runs `snow dcm plan` against a target, summarizes the changeset in the
 # GitHub Step Summary, and uploads the plan output as an artifact.
 #
@@ -30,8 +28,9 @@
 #           with:
 #             target: DCM_STAGE
 #             project-path: Quickstarts/DCM_Project_Quickstart_1/
-#             snowflake-user: ${{ env.SNOWFLAKE_USER }}
 #             comment-on-pr: "true"
+#
+#   snowflake-user is optional. Leave it unset for OIDC workload identity.
 #
 #   Set plan-delta: "true" to run `snow dcm plan --delta`, which evaluates only
 #   the definitions changed since the last deployment plus any definitions that
@@ -59,8 +58,12 @@ inputs:
     description: "Path to the DCM project directory (containing manifest.yml)"
     required: true
   snowflake-user:
-    description: "Snowflake username for OIDC authentication"
-    required: true
+    description: >-
+      Snowflake LOGIN_NAME to send with the connection. Leave unset for OIDC
+      workload identity. A service user often has a NAME and no LOGIN_NAME, and
+      sending either value fails the login.
+    required: false
+    default: ""
   cli-artifact:
     description: >-
       Path to a local Snowflake CLI wheel, sdist, or directory of wheels.
@@ -135,6 +138,7 @@ runs:
         PLAN_DELTA: ${{ inputs.plan-delta }}
       run: |
         . "$GITHUB_ACTION_PATH/../../scripts/dcm-lib.sh"
+        dcm_apply_snowflake_user
 
         export GHA_SUMMARY_FILE="/tmp/dcm-plan-summary.md"
         : > "$GHA_SUMMARY_FILE"
@@ -192,7 +196,7 @@ runs:
 
     - name: Upload plan artifact
       if: always()
-      uses: actions/upload-artifact@v5
+      uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
       with:
         name: dcm-plan-${{ inputs.target }}-${{ env.DCM_PROJECT_SLUG }}
         path: |
